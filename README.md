@@ -78,7 +78,7 @@ All tuneable settings live in `.env`:
 | `TTS_VOICE` | `af_heart` | Kokoro voice ID |
 | `TTS_SAMPLE_RATE` | `24000` | TTS output sample rate |
 
-> `ASR_MODEL` and `SYSTEM_PROMPT` are hardcoded in `docker-compose.yml` to prevent accidental German overrides from `.env`.
+> `ASR_MODEL` and `SYSTEM_PROMPT` were hardcoded in `docker-compose.
 
 ## Codebase
 
