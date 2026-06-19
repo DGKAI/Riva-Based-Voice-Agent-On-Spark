@@ -192,8 +192,7 @@ async def _run_pipeline(conn: SmallWebRTCConnection):
             await worker.cancel()
 
         runner = WorkerRunner()
-        runner.add_workers(worker)
-        await runner.run()
+        await runner.run(worker)
 
     except Exception:
         logger.error("Pipeline error:\n{}", traceback.format_exc())
