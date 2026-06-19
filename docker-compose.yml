@@ -1,0 +1,155 @@
+services:
+
+  # ─────────────────────────────────────────────
+  # vLLM – lokaler LLM-Inferenz-Server
+  # OpenAI-kompatible API auf Port 8000
+  # ─────────────────────────────────────────────
+  vllm:
+    image: vllm/vllm-openai:latest
+    container_name: voicebot-vllm
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - HUGGING_FACE_HUB_TOKEN=${HF_TOKEN}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    command: >
+      --model ${LLM_MODEL}
+      --dtype auto
+      --max-model-len ${LLM_MAX_CONTEXT:-4096}
+      --gpu-memory-utilization ${LLM_GPU_UTIL:-0.4}
+      --served-model-name voicebot-llm
+      --enforce-eager
+    ports:
+      - "8000:8000"
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+    networks:
+      - voicebot
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 600s
+
+  # ─────────────────────────────────────────────
+  # Kokoro TTS – OpenAI-kompatibler TTS-Server
+  # Port 8880
+  # ─────────────────────────────────────────────
+  kokoro-tts:
+    image: ghcr.io/remsky/kokoro-fastapi-gpu:latest
+    container_name: voicebot-kokoro
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    ports:
+      - "8880:8880"
+    volumes:
+      - kokoro_models:/app/models
+    networks:
+      - voicebot
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8880/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  # ─────────────────────────────────────────────
+  # NeMo ASR – English speech recognition server
+  # Port 8765
+  # ─────────────────────────────────────────────
+  nemo-asr:
+    build:
+      context: ./services/nemo-asr
+      dockerfile: Dockerfile
+    container_name: voicebot-nemo-asr
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - ASR_MODEL=nvidia/stt_en_fastconformer_ctc_large
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    ports:
+      - "8765:8765"
+    volumes:
+      - nemo_models:/root/.cache/torch/NeMo
+    networks:
+      - voicebot
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8765/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+      start_period: 180s
+
+  # ─────────────────────────────────────────────
+  # Pipecat Bot – Haupt-Pipeline (LLM+TTS+ASR)
+  # WebRTC-Signaling auf Port 7860
+  # ─────────────────────────────────────────────
+  pipecat-bot:
+    build:
+      context: ./services/pipecat-bot
+      dockerfile: Dockerfile
+    container_name: voicebot-pipecat
+    network_mode: host
+    environment:
+      - VLLM_URL=http://127.0.0.1:8000/v1
+      - LLM_MODEL=voicebot-llm
+      - KOKORO_URL=http://127.0.0.1:8880/v1
+      - TTS_VOICE=${TTS_VOICE:-af_heart}
+      - TTS_SAMPLE_RATE=${TTS_SAMPLE_RATE:-24000}
+      - NEMO_ASR_URL=http://127.0.0.1:8765
+      - BOT_HOST=0.0.0.0
+      - BOT_PORT=7860
+      - SYSTEM_PROMPT=You are a friendly voice assistant. Always respond in English only. Keep answers short and clear. Never switch to another language, even if the user speaks one.
+    depends_on:
+      vllm:
+        condition: service_healthy
+      kokoro-tts:
+        condition: service_healthy
+      nemo-asr:
+        condition: service_healthy
+
+  # ─────────────────────────────────────────────
+  # Web UI – Browser-Frontend via nginx
+  # Port 3000
+  # ─────────────────────────────────────────────
+  web-ui:
+    build:
+      context: ./services/web-ui
+      dockerfile: Dockerfile
+    container_name: voicebot-ui
+    ports:
+      - "3000:80"
+      - "3443:443"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - voicebot
+    depends_on:
+      - pipecat-bot
+
+volumes:
+  hf_cache:
+  kokoro_models:
+  nemo_models:
+
+networks:
+  voicebot:
+    driver: bridge

@@ -1,0 +1,5 @@
+pipecat-ai[silero,openai,webrtc]>=0.0.60
+aiohttp>=3.10.0
+fastapi>=0.111.0
+uvicorn[standard]>=0.30.0
+loguru>=0.7.2

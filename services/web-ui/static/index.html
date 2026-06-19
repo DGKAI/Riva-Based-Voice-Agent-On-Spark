@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoiceBot</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>VoiceBot</h1>
+      <span class="badge" id="status-badge">Disconnected</span>
+    </header>
+
+    <main>
+      <div class="visualizer-wrap">
+        <canvas id="visualizer" width="320" height="80"></canvas>
+      </div>
+
+      <div class="transcript" id="transcript">
+        <p class="hint">Press Connect, then speak to the assistant.</p>
+      </div>
+    </main>
+
+    <footer>
+      <button id="btn-connect" class="btn btn-primary">Connect</button>
+      <button id="btn-disconnect" class="btn btn-secondary" disabled>Disconnect</button>
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
